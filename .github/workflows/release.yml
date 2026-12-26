@@ -108,7 +108,7 @@ jobs:
   build-macos:
     needs: verify
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'macos'
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 45
     permissions:
       contents: read
@@ -166,7 +166,7 @@ jobs:
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: installer-macos-15
+          name: installer-macos-arm64
           path: dist/Lets-Learn-arm64.pkg
           if-no-files-found: error
           retention-days: 14
