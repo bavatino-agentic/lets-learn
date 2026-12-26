@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>Lets Learn</title>
+  <options customize="never" require-scripts="false" hostArchitectures="__ARCH__"/>
+  <domains enable_localSystem="true" enable_currentUserHome="false" enable_anywhere="false"/>
+  <welcome file="welcome.html" mime-type="text/html"/>
+  <conclusion file="conclusion.html" mime-type="text/html"/>
+  <choices-outline>
+    <line choice="default">
+      <line choice="com.bavatini.letslearn"/>
+    </line>
+  </choices-outline>
+  <choice id="default"/>
+  <choice id="com.bavatini.letslearn" visible="false">
+    <pkg-ref id="com.bavatini.letslearn"/>
+  </choice>
+  <pkg-ref id="com.bavatini.letslearn" version="__APP_VERSION__" onConclusion="none">Lets-Learn-component.pkg</pkg-ref>
+</installer-gui-script>

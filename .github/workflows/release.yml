@@ -118,19 +118,23 @@ jobs:
         env:
           REQUIRE_SIGNING: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
           CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
+          INSTALLER_SIGN_IDENTITY: ${{ secrets.INSTALLER_SIGN_IDENTITY }}
           NOTARY_PROFILE: ${{ secrets.NOTARY_PROFILE }}
         run: |
           set -euo pipefail
-          has_identity=0
+          has_app_id=0
+          has_inst_id=0
           has_notary=0
-          [ -n "${CODESIGN_IDENTITY:-}" ] && has_identity=1
+          [ -n "${CODESIGN_IDENTITY:-}" ] && has_app_id=1
+          [ -n "${INSTALLER_SIGN_IDENTITY:-}" ] && has_inst_id=1
           [ -n "${NOTARY_PROFILE:-}" ] && has_notary=1
-          if [ "$REQUIRE_SIGNING" = "1" ] && { [ "$has_identity" -eq 0 ] || [ "$has_notary" -eq 0 ]; }; then
-            echo "ERROR: Tagged release builds require both CODESIGN_IDENTITY and NOTARY_PROFILE secrets." >&2
+          sign_count=$((has_app_id + has_inst_id + has_notary))
+          if [ "$REQUIRE_SIGNING" = "1" ] && [ "$sign_count" -ne 3 ]; then
+            echo "ERROR: Tagged release builds require CODESIGN_IDENTITY, INSTALLER_SIGN_IDENTITY, and NOTARY_PROFILE secrets." >&2
             exit 1
           fi
-          if [ "$has_identity" -ne "$has_notary" ]; then
-            echo "ERROR: Both CODESIGN_IDENTITY and NOTARY_PROFILE must be configured together." >&2
+          if [ "$sign_count" -ne 0 ] && [ "$sign_count" -ne 3 ]; then
+            echo "ERROR: CODESIGN_IDENTITY, INSTALLER_SIGN_IDENTITY, and NOTARY_PROFILE must all be configured together." >&2
             exit 1
           fi
 
@@ -142,27 +146,28 @@ jobs:
         with:
           verify-prompts: "false"
 
-      - name: Build (macOS)
+      - name: Build (macOS .pkg installer)
         shell: bash
         run: bash packaging/build_macos.sh
         env:
           PYTHON: python
           REQUIRE_SIGNING: ${{ startsWith(github.ref, 'refs/tags/') && '1' || '0' }}
           CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
+          INSTALLER_SIGN_IDENTITY: ${{ secrets.INSTALLER_SIGN_IDENTITY }}
           NOTARY_PROFILE: ${{ secrets.NOTARY_PROFILE }}
 
       - name: Verify macOS installer artifact
         shell: bash
         run: |
           set -euo pipefail
-          dmg="dist/Lets-Learn-arm64.dmg"
-          test -s "$dmg" || { echo "ERROR: macOS installer artifact missing or empty: $dmg" >&2; exit 1; }
-          ls -lh "$dmg"
+          pkg="dist/Lets-Learn-arm64.pkg"
+          test -s "$pkg" || { echo "ERROR: macOS installer artifact missing or empty: $pkg" >&2; exit 1; }
+          ls -lh "$pkg"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: installer-macos-15
-          path: dist/Lets-Learn-arm64.dmg
+          path: dist/Lets-Learn-arm64.pkg
           if-no-files-found: error
           retention-days: 14
 
@@ -184,10 +189,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for asset in Lets-Learn-Setup.exe Lets-Learn-arm64.dmg; do
+          for asset in Lets-Learn-Setup.exe Lets-Learn-arm64.pkg; do
             test -s "release-assets/$asset" || { echo "ERROR: Missing or empty release asset: $asset" >&2; exit 1; }
           done
-          (cd release-assets && sha256sum Lets-Learn-Setup.exe Lets-Learn-arm64.dmg > SHA256SUMS.txt)
+          (cd release-assets && sha256sum Lets-Learn-Setup.exe Lets-Learn-arm64.pkg > SHA256SUMS.txt)
           cat release-assets/SHA256SUMS.txt
           ls -lh release-assets
 
@@ -197,5 +202,5 @@ jobs:
           fail_on_unmatched_files: true
           files: |
             release-assets/Lets-Learn-Setup.exe
-            release-assets/Lets-Learn-arm64.dmg
+            release-assets/Lets-Learn-arm64.pkg
             release-assets/SHA256SUMS.txt
